@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
+import lombok.Setter;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Getter
@@ -18,9 +18,14 @@ public class Category extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Setter
     @Column(nullable = false, length = 150)
     private String name;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Setter
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 20)
     private CategoryType categoryType;
@@ -33,5 +38,13 @@ public class Category extends AuditableEntity {
         this.name = name;
         this.categoryType = categoryType;
         this.user = user;
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void reactivate() {
+        this.active = true;
     }
 }
