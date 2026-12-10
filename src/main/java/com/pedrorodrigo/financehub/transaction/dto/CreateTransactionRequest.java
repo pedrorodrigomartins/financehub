@@ -3,7 +3,6 @@ package com.pedrorodrigo.financehub.transaction.dto;
 import com.pedrorodrigo.financehub.transaction.TransactionStatus;
 import com.pedrorodrigo.financehub.transaction.TransactionType;
 import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;

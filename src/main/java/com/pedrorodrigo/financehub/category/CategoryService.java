@@ -3,6 +3,9 @@ package com.pedrorodrigo.financehub.category;
 import com.pedrorodrigo.financehub.category.dto.CategoryResponse;
 import com.pedrorodrigo.financehub.category.dto.CreateCategoryRequest;
 import com.pedrorodrigo.financehub.category.dto.UpdateCategoryRequest;
+import com.pedrorodrigo.financehub.shared.exception.BusinessRuleException;
+import com.pedrorodrigo.financehub.shared.exception.ConflictException;
+import com.pedrorodrigo.financehub.shared.exception.ResourceNotFoundException;
 import com.pedrorodrigo.financehub.user.User;
 import com.pedrorodrigo.financehub.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,10 +25,10 @@ public class CategoryService {
     @Transactional
     public CategoryResponse createCategory(Long userId, CreateCategoryRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User with id " + userId + " not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("User with id " + userId + " not found."));
 
         if (!user.isActive()) {
-            throw new IllegalStateException("Cannot create category for an inactive user.");
+            throw new BusinessRuleException("Cannot create category for an inactive user.");
         }
 
         // Sem filtro de ativo: precisamos enxergar a inativa para reativá-la.
@@ -35,7 +38,7 @@ public class CategoryService {
         if (existing.isPresent()) {
             Category category = existing.get();
             if (category.isActive()) {
-                throw new IllegalArgumentException("Category " + request.name() + " already exists");
+                throw new ConflictException("Category " + request.name() + " already exists");
             }
             category.reactivate();
             return toCategoryResponse(category);
@@ -65,7 +68,7 @@ public class CategoryService {
         // A checagem de duplicidade considera inativas também (a UNIQUE do banco as inclui).
         if (categoryRepository.existsByUser_IdAndNameAndCategoryTypeAndIdNot(
                 userId, request.name(), request.categoryType(), categoryId)) {
-            throw new IllegalArgumentException("Category with name " + request.name()
+            throw new ConflictException("Category with name " + request.name()
                     + " and type " + request.categoryType() + " already exists for user with id " + userId);
         }
 
@@ -81,7 +84,7 @@ public class CategoryService {
 
     private Category findActiveOrThrow(Long userId, Long categoryId) {
         return categoryRepository.findByUser_IdAndIdAndActiveTrue(userId, categoryId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Category with id " + categoryId + " not found for user with id " + userId));
     }
 
