@@ -2,6 +2,7 @@ package com.pedrorodrigo.financehub.category;
 
 import com.pedrorodrigo.financehub.category.dto.CategoryResponse;
 import com.pedrorodrigo.financehub.category.dto.CreateCategoryRequest;
+import com.pedrorodrigo.financehub.category.dto.UpdateCategoryRequest;
 import com.pedrorodrigo.financehub.user.User;
 import com.pedrorodrigo.financehub.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @RequiredArgsConstructor
 @Service
@@ -18,67 +20,72 @@ public class CategoryService {
     private final UserRepository userRepository;
 
     @Transactional
-    public CategoryResponse createCategory(CreateCategoryRequest request, Long userId) {
+    public CategoryResponse createCategory(Long userId, CreateCategoryRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "User with id " + userId + " not found."
-                ));
+                .orElseThrow(() -> new IllegalArgumentException("User with id " + userId + " not found."));
 
-        if (categoryRepository.existsByUser_IdAndNameAndCategoryType(
-                user.getId(),
-                request.name(),
-                request.categoryType()
-        )) {
-            throw new IllegalArgumentException(
-                    "Category with name " + request.name() +
-                            " and type " + request.categoryType() +
-                            " already exists for user with id " + user.getId()
-            );
-        }
         if (!user.isActive()) {
-            throw new IllegalStateException(
-                    "Cannot create category for an inactive user."
-            );
+            throw new IllegalStateException("Cannot create category for an inactive user.");
         }
 
-        Category category = new Category(
-                request.name(),
-                request.categoryType(),
-                user
-        );
+        // Sem filtro de ativo: precisamos enxergar a inativa para reativá-la.
+        Optional<Category> existing = categoryRepository
+                .findByUser_IdAndNameAndCategoryType(userId, request.name(), request.categoryType());
 
-        Category savedCategory = categoryRepository.save(category);
-        return toCategoryResponse(savedCategory);
+        if (existing.isPresent()) {
+            Category category = existing.get();
+            if (category.isActive()) {
+                throw new IllegalArgumentException("Category " + request.name() + " already exists");
+            }
+            category.reactivate();
+            return toCategoryResponse(category);
+        }
+
+        return toCategoryResponse(categoryRepository.save(
+                new Category(request.name(), request.categoryType(), user)));
     }
 
     @Transactional(readOnly = true)
     public CategoryResponse getCategoryById(Long userId, Long categoryId) {
-        Category category = categoryRepository.findByUser_IdAndId(userId, categoryId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Category with id " + categoryId + " not found for user with id " + userId
-                ));
-
-        return toCategoryResponse(category);
+        return toCategoryResponse(findActiveOrThrow(userId, categoryId));
     }
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> getCategoriesByUser(Long userId) {
-        return categoryRepository.findByUser_Id(userId)
+        return categoryRepository.findByUser_IdAndActiveTrue(userId)
                 .stream()
                 .map(this::toCategoryResponse)
                 .toList();
     }
 
     @Transactional
-    public CategoryResponse updateCategory(CreateCategoryRequest request) {
-        
+    public CategoryResponse updateCategory(Long userId, Long categoryId, UpdateCategoryRequest request) {
+        Category category = findActiveOrThrow(userId, categoryId);
+
+        // A checagem de duplicidade considera inativas também (a UNIQUE do banco as inclui).
+        if (categoryRepository.existsByUser_IdAndNameAndCategoryTypeAndIdNot(
+                userId, request.name(), request.categoryType(), categoryId)) {
+            throw new IllegalArgumentException("Category with name " + request.name()
+                    + " and type " + request.categoryType() + " already exists for user with id " + userId);
+        }
+
+        category.setName(request.name());
+        category.setCategoryType(request.categoryType());
+        return toCategoryResponse(category);
     }
 
-    private CategoryResponse toCategoryResponse(Category category) {
-        return new CategoryResponse(
-                category.getId(),
-                category.getName(),
-                category.getCategoryType()
-        );
+    @Transactional
+    public void deleteCategory(Long userId, Long categoryId) {
+        findActiveOrThrow(userId, categoryId).deactivate();
+    }
+
+    private Category findActiveOrThrow(Long userId, Long categoryId) {
+        return categoryRepository.findByUser_IdAndIdAndActiveTrue(userId, categoryId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Category with id " + categoryId + " not found for user with id " + userId));
+    }
+
+    private CategoryResponse toCategoryResponse(Category c) {
+        return new CategoryResponse(c.getId(), c.getName(), c.getCategoryType());
     }
 }
