@@ -1,6 +1,7 @@
 package com.pedrorodrigo.financehub.transaction;
 
 import com.pedrorodrigo.financehub.category.Category;
+import com.pedrorodrigo.financehub.shared.exception.BusinessRuleException;
 import com.pedrorodrigo.financehub.shared.persistence.AuditableEntity;
 import com.pedrorodrigo.financehub.user.User;
 import jakarta.persistence.*;
@@ -49,4 +50,36 @@ public class Transaction extends AuditableEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
+
+    public Transaction(String description,
+                       BigDecimal amount,
+                       TransactionType transactionType,
+                       LocalDate transactionDate,
+                       User user,
+                       Category category) {
+        this.description = description;
+        this.amount = amount;
+        this.transactionType = transactionType;
+        this.transactionDate = transactionDate;
+        this.user = user;
+        this.category = category;
+        this.transactionStatus = TransactionStatus.PLANNED;
+    }
+
+    public void complete() {
+        requirePlanned("complete");
+        this.transactionStatus = TransactionStatus.COMPLETED;
+    }
+
+    public void cancel() {
+        requirePlanned("cancel");
+        this.transactionStatus = TransactionStatus.CANCELLED;
+    }
+
+    private void requirePlanned(String action) {
+        if (this.transactionStatus != TransactionStatus.PLANNED) {
+            throw new BusinessRuleException(
+                    "Cannot " + action + " a transaction with status " + this.transactionStatus);
+        }
+    }
 }
