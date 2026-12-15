@@ -6,6 +6,7 @@ import com.pedrorodrigo.financehub.shared.exception.BusinessRuleException;
 import com.pedrorodrigo.financehub.shared.exception.ResourceNotFoundException;
 import com.pedrorodrigo.financehub.transaction.dto.CreateTransactionRequest;
 import com.pedrorodrigo.financehub.transaction.dto.TransactionResponse;
+import com.pedrorodrigo.financehub.transaction.dto.UpdateTransactionRequest;
 import com.pedrorodrigo.financehub.user.User;
 import com.pedrorodrigo.financehub.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,11 +31,10 @@ public class TransactionService {
                 .orElseThrow(() -> new ResourceNotFoundException("User with id " + userId + " not found."));
 
         if (!user.isActive()) {
-            throw new BusinessRuleException("Cannot create transaction for inactive user.");
+            throw new BusinessRuleException("Cannot create transaction for an inactive user.");
         }
 
-        Category category = categoryRepository.findByUser_IdAndId(userId, request.categoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found for user."));
+        Category category = findValidCategory(userId, request.categoryId(), request.transactionType());
 
         Transaction tx = new Transaction(
                 request.description(),
@@ -49,18 +49,31 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public TransactionResponse getTransactionById(Long userId, Long transactionId) {
-        return toTransactionResponse(findOwnedOrThrow(userId, transactionId));
-    }
-
-    @Transactional(readOnly = true)
     public Page<TransactionResponse> getByPeriod(Long userId, LocalDate from, LocalDate to, Pageable pageable) {
         if (from.isAfter(to)) {
             throw new BusinessRuleException("'from' must be before or equal to 'to'.");
         }
+
         return transactionRepository
-                .findByUser_IdAndTransactionDateBetween(userId, from, to, pageable)
+                .findByUser_IdAndActiveTrueAndTransactionDateBetween(userId, from, to, pageable)
                 .map(this::toTransactionResponse);
+    }
+
+    @Transactional
+    public TransactionResponse updateTransaction(Long userId, Long transactionId, UpdateTransactionRequest request) {
+        Transaction tx = findOwnedOrThrow(userId, transactionId);
+
+        Category category = findValidCategory(userId, request.categoryId(), request.transactionType());
+
+        tx.update(request.description(), request.amount(), request.transactionType(),
+                request.transactionDate(), category);
+
+        return toTransactionResponse(tx);
+    }
+
+    @Transactional
+    public void deleteTransaction(Long userId, Long transactionId) {
+        findOwnedOrThrow(userId, transactionId).deactivate();
     }
 
     @Transactional
@@ -77,8 +90,20 @@ public class TransactionService {
         return toTransactionResponse(tx);
     }
 
+    private Category findValidCategory(Long userId, Long categoryId, TransactionType type) {
+        Category category = categoryRepository.findByUser_IdAndIdAndActiveTrue(userId, categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Category with id " + categoryId + " not found for user with id " + userId));
+
+        if (!category.getCategoryType().name().equals(type.name())) {
+            throw new BusinessRuleException("Category type does not match transaction type.");
+        }
+
+        return category;
+    }
+
     private Transaction findOwnedOrThrow(Long userId, Long transactionId) {
-        return transactionRepository.findByIdAndUser_Id(transactionId, userId)
+        return transactionRepository.findByIdAndUser_IdAndActiveTrue(transactionId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Transaction with id " + transactionId + " not found for user with id " + userId));
     }
@@ -92,7 +117,6 @@ public class TransactionService {
                 t.getTransactionStatus(),
                 t.getTransactionDate(),
                 t.getCategory().getId(),
-                t.getCategory().getName()
-        );
+                t.getCategory().getName());
     }
 }

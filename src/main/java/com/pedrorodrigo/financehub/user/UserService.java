@@ -1,5 +1,7 @@
 package com.pedrorodrigo.financehub.user;
 
+import com.pedrorodrigo.financehub.shared.exception.ConflictException;
+import com.pedrorodrigo.financehub.shared.exception.ResourceNotFoundException;
 import com.pedrorodrigo.financehub.user.dto.CreateUserRequest;
 import com.pedrorodrigo.financehub.user.dto.UpdateUserRequest;
 import com.pedrorodrigo.financehub.user.dto.UserResponse;
@@ -21,7 +23,7 @@ public class UserService {
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
         if (userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException(
+            throw new ConflictException(
                     "User with email " + request.email() + " already exists.");
         }
 
@@ -40,7 +42,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserResponse getUserById(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "User with id " + id + " not found."));
         return toUserResponse(user);
     }
@@ -54,11 +56,11 @@ public class UserService {
     @Transactional
     public UserResponse updateUser(Long id, UpdateUserRequest request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "User with id " + id + " not found."));
 
         if (userRepository.existsByEmailAndIdNot(request.email(), id)) {
-            throw new IllegalArgumentException(
+            throw new ConflictException(
                     "User with email " + request.email() + " already exists.");
         }
 
@@ -73,7 +75,7 @@ public class UserService {
     @Transactional
     public void deleteUser(Long id) {
         if (!userRepository.existsById(id)) {
-            throw new IllegalArgumentException(
+            throw new ResourceNotFoundException(
                     "User with id " + id + " not found.");
         }
 
@@ -83,7 +85,7 @@ public class UserService {
     @Transactional
     public void deactivateUser(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "User with id " + id + " not found."
                 ));
 

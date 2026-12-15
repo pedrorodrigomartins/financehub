@@ -43,6 +43,9 @@ public class Transaction extends AuditableEntity {
     @Column(name = "transaction_date", nullable = false)
     private LocalDate transactionDate;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
@@ -51,12 +54,8 @@ public class Transaction extends AuditableEntity {
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
-    public Transaction(String description,
-                       BigDecimal amount,
-                       TransactionType transactionType,
-                       LocalDate transactionDate,
-                       User user,
-                       Category category) {
+    public Transaction(String description, BigDecimal amount, TransactionType transactionType,
+                       LocalDate transactionDate, User user, Category category) {
         this.description = description;
         this.amount = amount;
         this.transactionType = transactionType;
@@ -65,6 +64,17 @@ public class Transaction extends AuditableEntity {
         this.category = category;
         this.transactionStatus = TransactionStatus.PLANNED;
     }
+
+    public void update(String description, BigDecimal amount, TransactionType type,
+                       LocalDate date, Category category) {
+        this.description = description;
+        this.amount = amount;
+        this.transactionType = type;
+        this.transactionDate = date;
+        this.category = category;
+    }
+
+    public void deactivate() { this.active = false; }
 
     public void complete() {
         requirePlanned("complete");
