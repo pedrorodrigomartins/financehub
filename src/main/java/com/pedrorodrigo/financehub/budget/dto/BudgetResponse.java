@@ -1,13 +1,13 @@
 package com.pedrorodrigo.financehub.budget.dto;
 
-import com.pedrorodrigo.financehub.user.dto.UserResponse;
-
 import java.time.LocalDate;
+import java.util.List;
 
 public record BudgetResponse(
 
         Long id,
         LocalDate budgetDate,
-        UserResponse user
+        List<BudgetCategoryResponse> categories
 
 ) {}
+
