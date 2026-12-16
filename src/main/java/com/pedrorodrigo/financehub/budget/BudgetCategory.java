@@ -5,6 +5,7 @@ import com.pedrorodrigo.financehub.user.User;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -37,4 +38,17 @@ public class BudgetCategory {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "budget_id", nullable = false)
     private Budget budget;
+
+    public BudgetCategory(Budget budget, Category category, BigDecimal limitAmount) {
+        this.budget = budget;
+        this.category = category;
+        this.limitAmount = limitAmount;
+    }
+
+    public void changeLimit(BigDecimal newLimit) {
+        if (newLimit == null || newLimit.signum() <= 0) {
+            throw new IllegalArgumentException("Limit must be positive");
+        }
+        this.limitAmount = newLimit;
+    }
 }

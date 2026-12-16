@@ -1,6 +1,5 @@
 package com.pedrorodrigo.financehub.budget;
 
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,8 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface BudgetCategoryRepository
-        extends JpaRepository<BudgetCategory, Long> {
+public interface BudgetCategoryRepository extends JpaRepository<BudgetCategory, Long> {
 
     // 1. Listar os limites de um orçamento
     List<BudgetCategory> findByUser_IdAndBudget_Id(
@@ -36,6 +34,11 @@ public interface BudgetCategoryRepository
             Long categoryId
     );
 
+    boolean existsByBudget_IdAndCategory_Id(Long budgetId, Long categoryId);
+
+    @Query("select bc from BudgetCategory bc join fetch bc.category where bc.budget.id = :budgetId")
+    List<BudgetCategory> findAllByBudgetIdWithCategory(@Param("budgetId") Long budgetId);
+
     // 4. Somar todos os limites de um orçamento
     @Query("""
         SELECT COALESCE(SUM(b.limitAmount), 0)
@@ -47,4 +50,6 @@ public interface BudgetCategoryRepository
             @Param("userId") Long userId,
             @Param("budgetId") Long budgetId
     );
+
+    Optional<BudgetCategory> findByBudget_IdAndCategory_Id(Long budgetId, Long categoryId);
 }

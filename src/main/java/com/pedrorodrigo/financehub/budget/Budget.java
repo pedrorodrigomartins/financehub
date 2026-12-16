@@ -1,5 +1,6 @@
 package com.pedrorodrigo.financehub.budget;
 
+import com.pedrorodrigo.financehub.shared.exception.BusinessRuleException;
 import com.pedrorodrigo.financehub.shared.persistence.AuditableEntity;
 import com.pedrorodrigo.financehub.user.User;
 import jakarta.persistence.*;
@@ -28,7 +29,7 @@ public class Budget extends AuditableEntity {
 
     public Budget(User user, LocalDate budgetDate) {
         if (user == null) {
-            throw new IllegalArgumentException("User need to exist");
+            throw new BusinessRuleException("User need to exist");
         }
 
         this.user = user;
@@ -37,7 +38,7 @@ public class Budget extends AuditableEntity {
 
     private LocalDate normalizeBudgetDate(LocalDate date) {
         if (date == null) {
-            throw new IllegalArgumentException("Budget date is required");
+            throw new BusinessRuleException("Budget date is required");
         }
 
         return date.withDayOfMonth(1);
